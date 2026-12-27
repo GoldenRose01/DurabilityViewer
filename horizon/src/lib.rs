@@ -1,6 +1,6 @@
 //! Durability Viewer for Horizon: renders equipped armor/tool icons and remaining durability on the HUD.
 
-use mod_api::{self, ClientHost, Hooks, RenderGuiPostEvent};
+use mod_api::{self, ClientHost, EquipmentSlot, Hooks, RenderGuiPostEvent};
 
 const GREEN: u32 = 0xFF55_FF55;
 const WHITE: u32 = 0xFFFF_FFFF;
@@ -30,19 +30,11 @@ struct DurabilityViewerMod;
 #[mod_api::horizon_mod]
 impl Hooks for DurabilityViewerMod {
     fn render_gui_post(&self, host: &dyn ClientHost, event: &mut RenderGuiPostEvent<'_>) {
-        let Some(player) = host.local_player() else {
-            return;
-        };
-        let Some(slots) = player.inventory_slots(host) else {
-            return;
-        };
-        let selected = player.selected_slot(host).unwrap_or(0) as u32;
+        use EquipmentSlot::{Chest, Feet, Head, Legs, MainHand, OffHand};
 
-        // Order: helmet (39), chest (38), legs (37), boots (36), main hand (selected), offhand (40).
-        let target_slots = [39_u32, 38, 37, 36, selected, 40];
         let mut entries = Vec::new();
-        for slot_idx in target_slots {
-            let Some((_, stack)) = slots.iter().find(|(idx, _)| *idx == slot_idx) else {
+        for slot in [Head, Chest, Legs, Feet, MainHand, OffHand] {
+            let Some(stack) = host.local_equipment(slot) else {
                 continue;
             };
             let Some(max_damage) = host.max_damage(stack.item()) else {
@@ -70,7 +62,7 @@ impl Hooks for DurabilityViewerMod {
             let text_w = event.draw.text_width(&label);
             let icon_x = (screen_w - 20.0).max(4.0);
             let text_x = (icon_x - text_w - 4.0).max(4.0);
-            let _ = event.draw.item_stack(stack, [icon_x, y], 1.0);
+            let _ = event.draw.item_stack(&stack, [icon_x, y], 16.0);
             event.draw.text(&label, [text_x, y + 4.0], color, true);
             y += row_h;
         }
